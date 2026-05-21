@@ -44,14 +44,22 @@ export interface ChallengeResponse {
   expiresAt: number;
 }
 
-/** Body of `POST /api/faucet/claim`. */
+/**
+ * Body of `POST /api/faucet/claim`.
+ *
+ * `signature` is optional. When present, the server recovers the signer and
+ * requires it to equal `address` — a *verified* claim (used by the connect-a-
+ * wallet and generate-a-wallet recipient modes). When absent, the claim is
+ * *unverified* (the enter-an-address recipient mode) and relies solely on the
+ * single-use nonce and rate limiting.
+ */
 export interface ClaimRequest {
-  /** The address claimed by the caller; must equal the recovered signer. */
+  /** The address to receive tokens; must equal the recovered signer if signed. */
   address: string;
   /** The nonce from a prior ChallengeResponse. */
   nonce: string;
-  /** The `personal_sign` signature over ChallengeResponse.message. */
-  signature: string;
+  /** Optional `personal_sign` signature over ChallengeResponse.message. */
+  signature?: string;
 }
 
 /** Successful response of `POST /api/faucet/claim`. */
@@ -63,8 +71,10 @@ export interface ClaimResponse {
   explorerUrl: string;
   /** The USDC amount sent, as a decimal string (e.g. "0.5"). */
   amount: string;
-  /** The address the tokens were sent to (the signature-recovered signer). */
+  /** The address the tokens were sent to. */
   recipient: string;
+  /** True when the recipient proved address control with a valid signature. */
+  verified: boolean;
 }
 
 /** Error response shape for any faucet endpoint. */

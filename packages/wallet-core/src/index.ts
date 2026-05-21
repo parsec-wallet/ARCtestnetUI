@@ -28,12 +28,15 @@ export { rpcRequest, subscribe } from './provider.js';
 export { connect, getChainId, onAccountsChanged, onChainChanged } from './connection.js';
 export { ensureArcTestnet } from './network.js';
 export { signClaimMessage } from './signing.js';
+export { generateWallet, generatedSigner } from './walletGen.js';
+export type { GeneratedWallet, GeneratedSigner } from './walletGen.js';
 export { requestChallenge, submitClaim } from './faucetClient.js';
 export { runClaimFlow } from './flow.js';
 export type {
   ClaimState,
   ClaimStateEvent,
   ClaimResult,
+  Recipient,
   RunClaimFlowOptions,
 } from './flow.js';
 

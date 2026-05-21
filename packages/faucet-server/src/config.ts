@@ -1,13 +1,19 @@
 /** Loads and validates faucet-server environment configuration. */
 import 'dotenv/config';
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+
+const PRIVATE_KEY_RE = /^0x[0-9a-fA-F]{64}$/;
 
 const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(8787),
   ARC_TESTNET_RPC_URL: z.string().url().default('https://rpc.testnet.arc.network'),
-  TREASURY_PRIVATE_KEY: z
-    .string()
-    .regex(/^0x[0-9a-fA-F]{64}$/, 'must be a 0x-prefixed 32-byte hex private key'),
+  /**
+   * Operator treasury key. OPTIONAL: when unset, the server falls back to the
+   * committed `treasury.demo.json` throwaway wallet so the demo runs with zero
+   * setup. Set this in `.env` for any real deployment.
+   */
+  TREASURY_PRIVATE_KEY: z.string().regex(PRIVATE_KEY_RE).optional(),
   USDC_ADDRESS: z
     .string()
     .regex(/^0x[0-9a-fA-F]{40}$/, 'must be a 0x-prefixed 20-byte address')
@@ -22,6 +28,11 @@ const EnvSchema = z.object({
   EXPLORER_BASE_URL: z.string().url().default('https://testnet.arcscan.app'),
   IP_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
   IP_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+  /** Whether to allow claims with no signature (enter-an-address recipient mode). */
+  ALLOW_UNVERIFIED_CLAIMS: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
 });
 
 const parsed = EnvSchema.safeParse(process.env);
@@ -34,5 +45,33 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-/** Validated, typed faucet-server configuration. */
-export const config = parsed.data;
+/** Resolves the treasury key: operator `.env` value, else the committed demo wallet. */
+function resolveTreasuryKey(envKey: string | undefined): {
+  key: string;
+  source: 'env' | 'demo';
+} {
+  if (envKey) return { key: envKey, source: 'env' };
+  try {
+    const demoPath = new URL('../treasury.demo.json', import.meta.url);
+    const demo = JSON.parse(readFileSync(demoPath, 'utf8')) as { privateKey?: unknown };
+    if (typeof demo.privateKey !== 'string' || !PRIVATE_KEY_RE.test(demo.privateKey)) {
+      throw new Error('treasury.demo.json does not contain a valid privateKey');
+    }
+    return { key: demo.privateKey, source: 'demo' };
+  } catch (err) {
+    console.error('❌ No TREASURY_PRIVATE_KEY set and treasury.demo.json is unavailable:');
+    console.error(`   ${err instanceof Error ? err.message : String(err)}`);
+    console.error('   Set TREASURY_PRIVATE_KEY in .env or run `npm run generate:wallet`.');
+    process.exit(1);
+  }
+}
+
+const treasury = resolveTreasuryKey(parsed.data.TREASURY_PRIVATE_KEY);
+
+/** Validated, typed faucet-server configuration with the treasury key resolved. */
+export const config = {
+  ...parsed.data,
+  TREASURY_PRIVATE_KEY: treasury.key,
+  /** Where the treasury key came from — `env` (operator) or `demo` (committed throwaway). */
+  treasurySource: treasury.source,
+};

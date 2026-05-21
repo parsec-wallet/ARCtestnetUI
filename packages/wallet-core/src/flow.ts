@@ -1,17 +1,23 @@
 /**
  * End-to-end claim automation — the single function behind the "one-click"
- * button. Drives: connect -> ensure Arc Testnet -> request challenge ->
- * sign -> submit claim -> resolve with the confirmed transaction.
+ * button. It supports three recipient modes:
+ *
+ *  - `connected` — claim into an existing EIP-1193 wallet (connect + sign);
+ *  - `generated` — claim into a wallet generated in the browser (signs with the
+ *    generated key locally — the key never leaves the browser);
+ *  - `address`   — claim into a plain address with no signature (unverified).
  */
+import { getAddress } from 'ethers';
 import type { Eip1193Provider } from './types.js';
 import { connect } from './connection.js';
 import { ensureArcTestnet } from './network.js';
 import { signClaimMessage } from './signing.js';
+import { generatedSigner } from './walletGen.js';
 import { requestChallenge, submitClaim } from './faucetClient.js';
 import { explorerTxUrl } from './chain.js';
 import { WalletError, providerErrorCode, USER_REJECTED } from './errors.js';
 
-/** Stages of the claim flow, in order. */
+/** Stages of the claim flow. */
 export type ClaimState =
   | 'idle'
   | 'connecting'
@@ -21,25 +27,33 @@ export type ClaimState =
   | 'confirmed'
   | 'failed';
 
+/**
+ * Who receives the tokens, and how control of the address is proven:
+ *  - `connected` signs via the wallet's EIP-1193 provider;
+ *  - `generated` signs locally with an in-browser generated key;
+ *  - `address` does not sign — an unverified, rate-limited claim.
+ */
+export type Recipient =
+  | { kind: 'connected'; provider: Eip1193Provider }
+  | { kind: 'generated'; privateKey: string }
+  | { kind: 'address'; address: string };
+
 /** A state-transition event emitted as the flow progresses. */
 export interface ClaimStateEvent {
   state: ClaimState;
-  /** The connected address, once known. */
   address?: string;
-  /** Confirmed transaction hash (state `confirmed`). */
   txHash?: string;
-  /** Explorer link to the transaction (state `confirmed`). */
   explorerUrl?: string;
-  /** USDC amount received (state `confirmed`). */
   amount?: string;
-  /** Human-readable error (state `failed`). */
+  /** Whether the claim was signature-verified (state `confirmed`). */
+  verified?: boolean;
   error?: string;
 }
 
 /** Options for {@link runClaimFlow}. */
 export interface RunClaimFlowOptions {
-  /** The EIP-1193 provider of the chosen wallet (e.g. a discovery result). */
-  provider: Eip1193Provider;
+  /** The recipient mode. */
+  recipient: Recipient;
   /** Base URL of the faucet server, e.g. `http://localhost:8787`. */
   faucetBaseUrl: string;
   /** Optional callback invoked on every state transition. */
@@ -52,27 +66,48 @@ export interface ClaimResult {
   txHash: string;
   explorerUrl: string;
   amount: string;
+  verified: boolean;
 }
 
 /**
- * Runs the full automated claim. Emits a {@link ClaimStateEvent} for every
- * transition via `onState`. Resolves with the {@link ClaimResult} on success,
- * or rejects with a {@link WalletError} (after emitting a `failed` event).
+ * Runs the full automated claim for the chosen {@link Recipient}. Emits a
+ * {@link ClaimStateEvent} for every transition via `onState`. Resolves with the
+ * {@link ClaimResult} on success, or rejects with a {@link WalletError} (after
+ * emitting a `failed` event).
  */
 export async function runClaimFlow(options: RunClaimFlowOptions): Promise<ClaimResult> {
-  const { provider, faucetBaseUrl, onState } = options;
+  const { recipient, faucetBaseUrl, onState } = options;
   const emit = (event: ClaimStateEvent): void => onState?.(event);
 
   try {
-    emit({ state: 'connecting' });
-    const address = await connect(provider);
+    let address: string;
+    let sign: ((message: string) => Promise<string>) | undefined;
 
-    emit({ state: 'switching-network', address });
-    await ensureArcTestnet(provider);
+    if (recipient.kind === 'connected') {
+      emit({ state: 'connecting' });
+      address = await connect(recipient.provider);
+      emit({ state: 'switching-network', address });
+      await ensureArcTestnet(recipient.provider);
+      sign = (message) => signClaimMessage(recipient.provider, address, message);
+    } else if (recipient.kind === 'generated') {
+      const signer = generatedSigner(recipient.privateKey);
+      address = signer.address;
+      sign = (message) => signer.signMessage(message);
+    } else {
+      try {
+        address = getAddress(recipient.address);
+      } catch {
+        throw new WalletError('UNKNOWN', `Invalid recipient address: ${recipient.address}`);
+      }
+    }
 
-    emit({ state: 'awaiting-signature', address });
     const challenge = await requestChallenge(faucetBaseUrl, address);
-    const signature = await signClaimMessage(provider, address, challenge.message);
+
+    let signature: string | undefined;
+    if (sign) {
+      emit({ state: 'awaiting-signature', address });
+      signature = await sign(challenge.message);
+    }
 
     // The faucet sends USDC and waits for on-chain confirmation before
     // responding, so this single await covers the whole pending period.
@@ -88,6 +123,7 @@ export async function runClaimFlow(options: RunClaimFlowOptions): Promise<ClaimR
       txHash: claim.txHash,
       explorerUrl: claim.explorerUrl || explorerTxUrl(claim.txHash),
       amount: claim.amount,
+      verified: claim.verified,
     };
     emit({ state: 'confirmed', ...result });
     return result;

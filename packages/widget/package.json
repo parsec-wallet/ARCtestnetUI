@@ -1,0 +1,32 @@
+{
+  "name": "@arc-faucet/widget",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Embeddable <arc-faucet> web component for one-click Arc Testnet USDC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/parsec-wallet/ARCtestnetUI.git",
+    "directory": "packages/widget"
+  },
+  "type": "module",
+  "main": "./dist/arc-faucet.js",
+  "module": "./dist/arc-faucet.js",
+  "exports": {
+    ".": "./dist/arc-faucet.js",
+    "./iife": "./dist/arc-faucet.iife.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@arc-faucet/wallet-core": "*",
+    "ethers": "^6.13.4"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5",
+    "vite": "^5.4.10"
+  }
+}

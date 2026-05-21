@@ -18,7 +18,8 @@
   },
   "dependencies": {
     "@arc-faucet/shared": "*",
-    "@arc-faucet/wallet-core": "*"
+    "@arc-faucet/wallet-core": "*",
+    "@arc-faucet/widget": "*"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",

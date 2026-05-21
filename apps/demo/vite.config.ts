@@ -8,6 +8,9 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   resolve: {
     alias: {
+      '@arc-faucet/widget': fileURLToPath(
+        new URL('../../packages/widget/src/arc-faucet.ts', import.meta.url),
+      ),
       '@arc-faucet/wallet-core': fileURLToPath(
         new URL('../../packages/wallet-core/src/index.ts', import.meta.url),
       ),

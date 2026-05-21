@@ -5,6 +5,7 @@
     "types": ["vite/client"],
     "noEmit": true,
     "paths": {
+      "@arc-faucet/widget": ["../../packages/widget/src/arc-faucet.ts"],
       "@arc-faucet/wallet-core": ["../../packages/wallet-core/src/index.ts"],
       "@arc-faucet/shared": ["../../packages/shared/src/index.ts"]
     }

@@ -29,28 +29,43 @@ export async function processClaim(input: ClaimRequest): Promise<ClaimResponse> 
   // 1. Single-use nonce — also asserts the nonce was issued for this address.
   const entry = consumeNonce(input.nonce, claimedAddress);
 
-  // 2. Recover the signer; this is the address that actually proved control.
-  let recovered: string;
-  try {
-    recovered = ethers.verifyMessage(entry.message, input.signature);
-  } catch (err) {
+  // 2. Resolve the recipient. A signed claim proves address control and is
+  //    "verified"; an unsigned claim (enter-an-address mode) is accepted only
+  //    when the faucet permits unverified claims, and relies on the single-use
+  //    nonce plus rate limiting.
+  let recipient = claimedAddress;
+  let verified = false;
+  if (input.signature) {
+    let recovered: string;
+    try {
+      recovered = ethers.verifyMessage(entry.message, input.signature);
+    } catch (err) {
+      throw new FaucetError(
+        'INVALID_SIGNATURE',
+        `Signature could not be verified: ${errorMessage(err)}`,
+        400,
+      );
+    }
+    if (ethers.getAddress(recovered) !== claimedAddress) {
+      throw new FaucetError(
+        'ADDRESS_MISMATCH',
+        'The signature does not match the claimed address.',
+        400,
+      );
+    }
+    recipient = ethers.getAddress(recovered);
+    verified = true;
+  } else if (!config.ALLOW_UNVERIFIED_CLAIMS) {
     throw new FaucetError(
-      'INVALID_SIGNATURE',
-      `Signature could not be verified: ${errorMessage(err)}`,
-      400,
-    );
-  }
-  if (ethers.getAddress(recovered) !== claimedAddress) {
-    throw new FaucetError(
-      'ADDRESS_MISMATCH',
-      'The signature does not match the claimed address.',
+      'BAD_REQUEST',
+      'This faucet requires a signed claim — connect or generate a wallet.',
       400,
     );
   }
 
-  // 3. Cooldown re-check + in-flight lock (tokens go to `recovered`).
-  assertNotOnCooldown(recovered);
-  const lockKey = recovered.toLowerCase();
+  // 3. Cooldown re-check + in-flight lock (tokens go to `recipient`).
+  assertNotOnCooldown(recipient);
+  const lockKey = recipient.toLowerCase();
   if (inFlight.has(lockKey)) {
     throw new FaucetError(
       'RATE_LIMITED',
@@ -85,7 +100,7 @@ export async function processClaim(input: ClaimRequest): Promise<ClaimResponse> 
 
     let tx: ethers.ContractTransactionResponse;
     try {
-      tx = await usdc.transfer(recovered, amount);
+      tx = await usdc.transfer(recipient, amount);
     } catch (err) {
       throw new FaucetError(
         'RPC_ERROR',
@@ -109,14 +124,15 @@ export async function processClaim(input: ClaimRequest): Promise<ClaimResponse> 
     }
 
     // 5. Record the claim only on confirmed success, then report back.
-    recordClaim(recovered);
+    recordClaim(recipient);
 
     return {
       status: 'confirmed',
       txHash: tx.hash,
       explorerUrl: `${config.EXPLORER_BASE_URL}/tx/${tx.hash}`,
       amount: config.FAUCET_AMOUNT_USDC,
-      recipient: recovered,
+      recipient,
+      verified,
     };
   } finally {
     inFlight.delete(lockKey);

@@ -12,8 +12,14 @@ function main(): void {
 
   app.listen(config.PORT, () => {
     console.log(`🚰 Arc Testnet faucet listening on http://localhost:${config.PORT}`);
-    console.log(`   Treasury address: ${treasury.address}`);
+    console.log(
+      `   Treasury address: ${treasury.address}` +
+        (config.treasurySource === 'demo'
+          ? '  (committed demo wallet — set TREASURY_PRIVATE_KEY for production)'
+          : '  (from TREASURY_PRIVATE_KEY)'),
+    );
     console.log(`   Dispensing ${config.FAUCET_AMOUNT_USDC} USDC per claim`);
+    console.log(`   Unverified (address-only) claims: ${config.ALLOW_UNVERIFIED_CLAIMS}`);
 
     // Best-effort startup sanity check — never blocks serving requests.
     void usdc

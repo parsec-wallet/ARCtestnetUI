@@ -11,10 +11,18 @@ enforces, the data it handles, and why a faucet cannot be a truly unlimited, cre
 
 ## Who can claim
 
-Anyone with an EVM address who can produce a signature for it. There is **no sign-up, no API
-key, and no personal information** required from the claimer. Claiming requires one free
-`personal_sign` signature — this proves you control the address so the faucet cannot be farmed
-against addresses you do not own. It is not a payment and authorizes no transfer of your funds.
+Anyone — there is **no sign-up, no API key, and no personal information** required. The widget
+offers three recipient modes:
+
+- **Connect a wallet** — sign one free `personal_sign` message to prove address control.
+  *Verified claim.*
+- **Generate a wallet** — a keypair is created in your browser; the app signs with it locally.
+  *Verified claim.* The private key never leaves your browser (see "Data handling").
+- **Enter an address** — paste any address; no signature. *Unverified claim*, accepted only
+  when the operator enables `ALLOW_UNVERIFIED_CLAIMS`, and gated by rate limiting alone.
+
+A signature costs no gas, is not a payment, and authorizes no transfer of your funds — it only
+proves address control so the faucet cannot be farmed against addresses you do not own.
 
 ## What a claim grants
 
@@ -59,6 +67,12 @@ The faucet server is intentionally minimal and stores **no personal data and not
   per-address cooldown.
 - **No PII, no accounts, no analytics, no persistence.** Restarting the server clears all of the
   above. Public blockchain data (the resulting transaction) is, of course, public on Arc.
+
+**Participant private keys are never handled by any server.** When you choose "generate a
+wallet", the keypair is created entirely in your browser with viem. The private key is shown
+only to you (copy it, or download a passphrase-encrypted keystore) and is used to sign locally.
+It is never transmitted, logged, or stored — the faucet API only ever receives an *address* and
+an optional *signature*.
 
 Standard server access logs may record IP addresses for rate limiting and abuse handling, per
 the operator's hosting setup.

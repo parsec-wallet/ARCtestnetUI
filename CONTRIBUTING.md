@@ -14,9 +14,12 @@ This is an npm-workspaces monorepo:
 | Path | What it is |
 |---|---|
 | `packages/shared` | Shared request/response types for the faucet API. |
-| `packages/wallet-core` | Framework-agnostic EIP-1193 / EIP-6963 wallet module. |
+| `packages/wallet-core` | Framework-agnostic EIP-1193 / EIP-6963 wallet module + viem wallet generation. |
+| `packages/widget` | The embeddable `<arc-faucet>` web component. |
 | `packages/faucet-server` | Automated ethers v6 faucet API (Node + Express). |
-| `apps/demo` | Vite + TypeScript single-click demo. |
+| `apps/demo` | Vite + TypeScript demo that embeds the widget. |
+
+The `npm run generate:wallet` script (viem) creates a fresh wallet for use as a treasury.
 
 ## Development workflow
 
