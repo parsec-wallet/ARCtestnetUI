@@ -1,0 +1,28 @@
+{
+  "name": "@arc-faucet/demo",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Single-click demo app for the Arc Testnet faucet utility",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/parsec-wallet/ARCtestnetUI.git",
+    "directory": "apps/demo"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview --port 5173",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@arc-faucet/shared": "*",
+    "@arc-faucet/wallet-core": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "typescript": "^5.4.5",
+    "vite": "^5.4.10"
+  }
+}

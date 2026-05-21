@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/parsec-wallet/ARCtestnetUI/security/advisories/new
+    about: Report security issues privately — do not open a public issue.
+  - name: Faucet policy & limits
+    url: https://github.com/parsec-wallet/ARCtestnetUI/blob/main/POLICY.md
+    about: Read the faucet policy before asking why a claim was rate-limited.

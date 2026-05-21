@@ -1,0 +1,47 @@
+{
+  "name": "arc-testnet-faucet-utility",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agnostic EVM wallet module + automated faucet for one-click Arc Testnet USDC receipt",
+  "license": "MIT",
+  "author": "Parsec Wallet",
+  "homepage": "https://github.com/parsec-wallet/ARCtestnetUI#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/parsec-wallet/ARCtestnetUI.git"
+  },
+  "bugs": {
+    "url": "https://github.com/parsec-wallet/ARCtestnetUI/issues"
+  },
+  "keywords": [
+    "arc",
+    "arc-testnet",
+    "usdc",
+    "faucet",
+    "ethereum",
+    "evm",
+    "wallet",
+    "eip-1193",
+    "eip-6963",
+    "ethers",
+    "circle"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @arc-faucet/shared && npm run build -w @arc-faucet/wallet-core && npm run build -w @arc-faucet/faucet-server && npm run build -w @arc-faucet/demo",
+    "typecheck": "npm run build -w @arc-faucet/shared && npm run typecheck -w @arc-faucet/wallet-core && npm run typecheck -w @arc-faucet/faucet-server && npm run typecheck -w @arc-faucet/demo",
+    "dev:server": "npm run dev --workspace packages/faucet-server",
+    "dev:demo": "npm run dev --workspace apps/demo",
+    "dev": "npm-run-all --parallel dev:server dev:demo"
+  },
+  "devDependencies": {
+    "npm-run-all": "^4.1.5",
+    "typescript": "^5.4.5"
+  }
+}
